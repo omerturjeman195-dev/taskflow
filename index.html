@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TaskFlow — Task Tracker & Celebration Dashboard</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Canvas Confetti Library -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Celebration Toast Notification -->
+  <div id="celebration-toast" class="fixed bottom-6 right-6 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none max-w-sm w-full px-4 sm:px-0">
+    <div class="bg-slate-900 text-white px-5 py-4 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-3.5">
+      <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 text-xl" id="toast-emoji">
+        🎉
+      </div>
+      <div>
+        <p class="font-semibold text-sm text-white" id="toast-title">Awesome job!</p>
+        <p class="text-xs text-slate-300 mt-0.5" id="toast-message">Task completed. Keep up the momentum!</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900 tracking-tight leading-none">TaskFlow</h1>
+          <p class="text-xs text-slate-500 mt-0.5" id="current-date-display">Wednesday, Dec 16</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="hidden sm:flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-600">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="completion-rate-badge">0% Done</span>
+        </div>
+        <button id="clear-completed-btn" class="text-xs font-medium text-slate-500 hover:text-rose-600 px-3 py-2 rounded-xl hover:bg-rose-50 transition-colors hidden">
+          Clear Completed
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- Summary Metric Cards -->
+    <section aria-label="Task Metrics" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <!-- Total Tasks -->
+      <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Tasks</p>
+          <p class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1" id="metric-total">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Pending / Active -->
+      <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Pending</p>
+          <p class="text-2xl sm:text-3xl font-bold text-amber-600 mt-1" id="metric-pending">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Completed Today -->
+      <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Done Today</p>
+          <p class="text-2xl sm:text-3xl font-bold text-emerald-600 mt-1" id="metric-completed-today">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Overdue -->
+      <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Overdue</p>
+          <p class="text-2xl sm:text-3xl font-bold text-rose-600 mt-1" id="metric-overdue">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Add Task Form Card -->
+    <section aria-label="Add New Task" class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+      <form id="add-task-form" class="flex flex-col md:flex-row gap-3">
+        <div class="flex-1">
+          <label for="task-title-input" class="sr-only">Task Description</label>
+          <input
+            type="text"
+            id="task-title-input"
+            placeholder="What needs to be done?"
+            required
+            class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all"
+          />
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="sm:w-44">
+            <label for="task-date-input" class="sr-only">Due Date</label>
+            <input
+              type="date"
+              id="task-date-input"
+              required
+              class="w-full px-3.5 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all"
+            />
+          </div>
+
+          <div class="sm:w-36">
+            <label for="task-priority-input" class="sr-only">Priority</label>
+            <select
+              id="task-priority-input"
+              class="w-full px-3.5 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all"
+            >
+              <option value="medium">Medium Priority</option>
+              <option value="high">High Priority</option>
+              <option value="low">Low Priority</option>
+            </select>
+          </div>
+
+          <button
+            type="submit"
+            class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold text-sm shadow-sm shadow-indigo-200 flex items-center justify-center gap-2 transition-all shrink-0"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Add Task</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Filter Tabs & Search Bar -->
+    <section aria-label="Filter and Search Tasks" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <!-- Filter Pills -->
+      <div class="flex items-center gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl overflow-x-auto" role="tablist">
+        <button type="button" data-filter="all" class="filter-btn active px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap bg-white text-slate-900 shadow-sm">
+          All <span class="ml-1 text-slate-400 font-normal" id="count-all">0</span>
+        </button>
+        <button type="button" data-filter="active" class="filter-btn px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap text-slate-600 hover:text-slate-900">
+          Active <span class="ml-1 text-slate-400 font-normal" id="count-active">0</span>
+        </button>
+        <button type="button" data-filter="completed" class="filter-btn px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap text-slate-600 hover:text-slate-900">
+          Completed <span class="ml-1 text-slate-400 font-normal" id="count-completed">0</span>
+        </button>
+        <button type="button" data-filter="overdue" class="filter-btn px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap text-slate-600 hover:text-slate-900">
+          Overdue <span class="ml-1 text-rose-500 font-medium" id="count-overdue">0</span>
+        </button>
+      </div>
+
+      <!-- Search Input -->
+      <div class="relative sm:w-64">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Search tasks..."
+          class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200/80 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+        />
+      </div>
+    </section>
+
+    <!-- Task List Container -->
+    <section aria-label="Task List" class="space-y-3" id="task-list-container">
+      <!-- Tasks are dynamically rendered here -->
+    </section>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden bg-white rounded-2xl border border-slate-200/80 p-10 text-center">
+      <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+        ✨
+      </div>
+      <h3 class="text-base font-semibold text-slate-900" id="empty-state-title">No tasks found</h3>
+      <p class="text-sm text-slate-500 mt-1 max-w-sm mx-auto" id="empty-state-subtitle">
+        Add a task above with a due date to start tracking your goals and celebrating every win!
+      </p>
+    </div>
+
+  </main>
+
+  <!-- Edit Task Modal -->
+  <div id="edit-modal" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 transform transition-all">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold text-slate-900">Edit Task</h2>
+        <button type="button" id="close-edit-modal" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="edit-task-form" class="space-y-4">
+        <input type="hidden" id="edit-task-id" />
+        <div>
+          <label for="edit-task-title" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Task Title</label>
+          <input
+            type="text"
+            id="edit-task-title"
+            required
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="edit-task-date" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Due Date</label>
+            <input
+              type="date"
+              id="edit-task-date"
+              required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+            />
+          </div>
+          <div>
+            <label for="edit-task-priority" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Priority</label>
+            <select
+              id="edit-task-priority"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+            >
+              <option value="low">Low Priority</option>
+              <option value="medium">Medium Priority</option>
+              <option value="high">High Priority</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancel-edit-btn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors">
+            Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
+  <script>
+    /**
+     * TaskFlow Application State & Storage Management
+     */
+    const STORAGE_KEY = 'taskflow_dashboard_tasks_v1';
+
+    // Encouraging celebration messages
+    const CELEBRATION_MESSAGES = [
+      { emoji: '🎉', title: 'Way to go!', text: 'Another task crushed. You are on a roll!' },
+      { emoji: '🚀', title: 'Boom! Done!', text: 'Momentum is building. Keep crushing your goals!' },
+      { emoji: '🌟', title: 'Star Performer!', text: 'That check mark looks great on you!' },
+      { emoji: '🔥', title: 'Unstoppable!', text: 'One step closer to clearing your entire list!' },
+      { emoji: '🏆', title: 'Victory!', text: 'Take a second to celebrate this win!' }
+    ];
+
+    // Helper: Get local YYYY-MM-DD string
+    function getTodayISO() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset();
+      const local = new Date(now.getTime() - (offset * 60 * 1000));
+      return local.toISOString().split('T')[0];
+    }
+
+    // Helper: Offset date by N days
+    function getOffsetDateISO(daysOffset) {
+      const date = new Date();
+      date.setDate(date.getDate() + daysOffset);
+      const offset = date.getTimezoneOffset();
+      const local = new Date(date.getTime() - (offset * 60 * 1000));
+      return local.toISOString().split('T')[0];
+    }
+
+    // Load initial tasks or seed helpful examples on first visit
+    function loadTasks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          return JSON.parse(raw);
+        }
+      } catch (e) {
+        console.error('Failed to read tasks from localStorage:', e);
+      }
+
+      // Default starter tasks so the user immediately sees how overdue, today, and upcoming look
+      const starterTasks = [
+        {
+          id: 'task-' + Date.now() + '-1',
+          title: 'Review project milestones and weekly priorities',
+          dueDate: getTodayISO(),
+          priority: 'high',
+          completed: false,
+          completedAt: null
+        },
+        {
+          id: 'task-' + Date.now() + '-2',
+          title: 'Check off a task to trigger the confetti celebration!',
+          dueDate: getTodayISO(),
+          priority: 'medium',
+          completed: false,
+          completedAt: null
+        },
+        {
+          id: 'task-' + Date.now() + '-3',
+          title: 'Submit monthly expense report',
+          dueDate: getOffsetDateISO(-1),
+          priority: 'high',
+          completed: false,
+          completedAt: null
+        },
+        {
+          id: 'task-' + Date.now() + '-4',
+          title: 'Plan weekend hike & outdoor gear checklist',
+          dueDate: getOffsetDateISO(3),
+          priority: 'low',
+          completed: false,
+          completedAt: null
+        }
+      ];
+      saveTasks(starterTasks);
+      return starterTasks;
+    }
+
+    function saveTasks(tasksList) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasksList));
+      } catch (e) {
+        console.error('Failed to save tasks to localStorage:', e);
+      }
+    }
+
+    // App State
+    let tasks = loadTasks();
+    let currentFilter = 'all';
+    let searchQuery = '';
+    let toastTimeout = null;
+
+    // DOM References
+    const taskListContainer = document.getElementById('task-list-container');
+    const emptyState = document.getElementById('empty-state');
+    const emptyStateTitle = document.getElementById('empty-state-title');
+    const emptyStateSubtitle = document.getElementById('empty-state-subtitle');
+
+    const addTaskForm = document.getElementById('add-task-form');
+    const taskTitleInput = document.getElementById('task-title-input');
+    const taskDateInput = document.getElementById('task-date-input');
+    const taskPriorityInput = document.getElementById('task-priority-input');
+    const searchInput = document.getElementById('search-input');
+    const clearCompletedBtn = document.getElementById('clear-completed-btn');
+
+    // Edit Modal References
+    const editModal = document.getElementById('edit-modal');
+    const editTaskForm = document.getElementById('edit-task-form');
+    const editTaskId = document.getElementById('edit-task-id');
+    const editTaskTitle = document.getElementById('edit-task-title');
+    const editTaskDate = document.getElementById('edit-task-date');
+    const editTaskPriority = document.getElementById('edit-task-priority');
+
+    // Initialize Date Display and Default Input Date
+    function initHeaderAndInputs() {
+      const todayStr = getTodayISO();
+      taskDateInput.value = todayStr;
+
+      const options = { weekday: 'long', month: 'short', day: 'numeric' };
+      document.getElementById('current-date-display').textContent = new Date().toLocaleDateString('en-US', options);
+    }
+
+    // Check if a task is overdue
+    function isTaskOverdue(task) {
+      if (task.completed || !task.dueDate) return false;
+      return task.dueDate < getTodayISO();
+    }
+
+    // Format due date relative to today
+    function formatDueDate(dateStr) {
+      if (!dateStr) return { label: 'No due date', badgeClass: 'bg-slate-100 text-slate-600' };
+      const today = getTodayISO();
+      const tomorrow = getOffsetDateISO(1);
+      const yesterday = getOffsetDateISO(-1);
+
+      if (dateStr < today) {
+        const parsed = new Date(dateStr + 'T00:00:00');
+        const label = dateStr === yesterday
+          ? 'Overdue (Yesterday)'
+          : `Overdue (${parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`;
+        return { label, badgeClass: 'bg-rose-50 text-rose-700 border border-rose-200/80' };
+      }
+      if (dateStr === today) {
+        return { label: 'Due Today', badgeClass: 'bg-amber-50 text-amber-700 border border-amber-200/80' };
+      }
+      if (dateStr === tomorrow) {
+        return { label: 'Tomorrow', badgeClass: 'bg-indigo-50 text-indigo-700 border border-indigo-200/80' };
+      }
+
+      const parsed = new Date(dateStr + 'T00:00:00');
+      return {
+        label: parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        badgeClass: 'bg-slate-100 text-slate-600'
+      };
+    }
+
+    // Priority styling helper
+    function getPriorityBadge(priority) {
+      switch (priority) {
+        case 'high':
+          return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-rose-50 text-rose-600"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>High</span>';
+        case 'low':
+          return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Low</span>';
+        default:
+          return '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-sky-50 text-sky-700"><span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>Medium</span>';
+      }
+    }
+
+    // Trigger Confetti & Encouraging Toast
+    function celebrateCompletion(checkboxElement) {
+      // Confetti burst
+      if (typeof confetti === 'function') {
+        let origin = { x: 0.5, y: 0.6 };
+        if (checkboxElement) {
+          const rect = checkboxElement.getBoundingClientRect();
+          origin = {
+            x: (rect.left + rect.width / 2) / window.innerWidth,
+            y: (rect.top + rect.height / 2) / window.innerHeight
+          };
+        }
+
+        confetti({
+          particleCount: 65,
+          spread: 70,
+          origin: origin,
+          colors: ['#4f46e5', '#10b981', '#f59e0b', '#ec4899', '#06b6d4'],
+          disableForReducedMotion: true
+        });
+      }
+
+      // Show toast notification
+      const msg = CELEBRATION_MESSAGES[Math.floor(Math.random() * CELEBRATION_MESSAGES.length)];
+      document.getElementById('toast-emoji').textContent = msg.emoji;
+      document.getElementById('toast-title').textContent = msg.title;
+      document.getElementById('toast-message').textContent = msg.text;
+
+      const toast = document.getElementById('celebration-toast');
+      toast.classList.remove('translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-24', 'opacity-0');
+      }, 3400);
+    }
+
+    // Update Summary Metrics & Filter Counts
+    function updateMetrics() {
+      const today = getTodayISO();
+      const total = tasks.length;
+      const completedTasks = tasks.filter(t => t.completed);
+      const pendingTasks = tasks.filter(t => !t.completed);
+      const overdueTasks = tasks.filter(t => isTaskOverdue(t));
+      const completedToday = completedTasks.filter(t => t.completedAt === today);
+
+      document.getElementById('metric-total').textContent = total;
+      document.getElementById('metric-pending').textContent = pendingTasks.length;
+      document.getElementById('metric-completed-today').textContent = completedToday.length;
+      document.getElementById('metric-overdue').textContent = overdueTasks.length;
+
+      // Filter tab counters
+      document.getElementById('count-all').textContent = total;
+      document.getElementById('count-active').textContent = pendingTasks.length;
+      document.getElementById('count-completed').textContent = completedTasks.length;
+      document.getElementById('count-overdue').textContent = overdueTasks.length;
+
+      // Completion percentage badge
+      const rate = total === 0 ? 0 : Math.round((completedTasks.length / total) * 100);
+      document.getElementById('completion-rate-badge').textContent = `${rate}% Done`;
+
+      // Show/Hide Clear Completed button
+      if (completedTasks.length > 0) {
+        clearCompletedBtn.classList.remove('hidden');
+      } else {
+        clearCompletedBtn.classList.add('hidden');
+      }
+    }
+
+    // Escape HTML to prevent XSS
+    function escapeHTML(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // Render Task List
+    function renderTasks() {
+      updateMetrics();
+
+      // Filter tasks
+      const filtered = tasks.filter(task => {
+        // Status filter
+        if (currentFilter === 'active' && task.completed) return false;
+        if (currentFilter === 'completed' && !task.completed) return false;
+        if (currentFilter === 'overdue' && !isTaskOverdue(task)) return false;
+
+        // Search filter
+        if (searchQuery.trim() !== '') {
+          const q = searchQuery.toLowerCase();
+          if (!task.title.toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+
+      // Sort: Incomplete first (sorted by due date ascending), then completed
+      filtered.sort((a, b) => {
+        if (a.completed !== b.completed) {
+          return a.completed ? 1 : -1;
+        }
+        return (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31');
+      });
+
+      taskListContainer.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        if (searchQuery.trim() !== '') {
+          emptyStateTitle.textContent = 'No matching tasks';
+          emptyStateSubtitle.textContent = `No tasks match "${searchQuery}". Try clearing your search filter.`;
+        } else if (currentFilter === 'overdue') {
+          emptyStateTitle.textContent = 'Zero overdue tasks!';
+          emptyStateSubtitle.textContent = 'You are completely caught up on your deadlines. Great work!';
+        } else if (currentFilter === 'completed') {
+          emptyStateTitle.textContent = 'No completed tasks yet';
+          emptyStateSubtitle.textContent = 'Check off a task from your list to celebrate your progress!';
+        } else {
+          emptyStateTitle.textContent = 'Your task list is clear';
+          emptyStateSubtitle.textContent = 'Add a new task with a due date above to get started.';
+        }
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      filtered.forEach(task => {
+        const overdue = isTaskOverdue(task);
+        const dateInfo = task.completed
+          ? { label: 'Completed', badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80' }
+          : formatDueDate(task.dueDate);
+
+        const card = document.createElement('div');
+        card.className = `group bg-white rounded-2xl border p-4 sm:px-5 sm:py-4 shadow-xs transition-all flex items-start sm:items-center justify-between gap-3 ${
+          task.completed
+            ? 'border-slate-200/70 bg-slate-50/60'
+            : overdue
+              ? 'border-rose-200 bg-rose-50/20'
+              : 'border-slate-200/80 hover:border-indigo-200 hover:shadow-sm'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-start sm:items-center gap-3.5 flex-1 min-w-0">
+            <!-- Custom Interactive Checkbox -->
+            <button
+              type="button"
+              aria-label="${task.completed ? 'Mark task as incomplete' : 'Mark task as complete'}"
+              data-action="toggle"
+              data-id="${task.id}"
+              class="mt-0.5 sm:mt-0 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                task.completed
+                  ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs'
+                  : 'border-slate-300 hover:border-indigo-500 bg-white text-transparent'
+              }"
+            >
+              <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </button>
+
+            <!-- Task Text & Metadata -->
+            <div class="flex-1 min-w-0">
+              <p class="text-sm sm:text-base font-medium break-words transition-all ${
+                task.completed ? 'line-through text-slate-400' : 'text-slate-900'
+              }">
+                ${escapeHTML(task.title)}
+              </p>
+              <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-medium ${dateInfo.badgeClass}">
+                  <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  ${dateInfo.label}
+                </span>
+                ${getPriorityBadge(task.priority)}
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons (Edit & Delete) -->
+          <div class="flex items-center gap-1 shrink-0 sm:opacity-75 group-hover:opacity-100 transition-opacity">
+            <button
+              type="button"
+              title="Edit Task"
+              aria-label="Edit Task"
+              data-action="edit"
+              data-id="${task.id}"
+              class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              title="Delete Task"
+              aria-label="Delete Task"
+              data-action="delete"
+              data-id="${task.id}"
+              class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>
+        `;
+
+        taskListContainer.appendChild(card);
+      });
+    }
+
+    // Add New Task
+    addTaskForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = taskTitleInput.value.trim();
+      const dueDate = taskDateInput.value;
+      const priority = taskPriorityInput.value;
+
+      if (!title) return;
+
+      const newTask = {
+        id: 'task-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+        title,
+        dueDate,
+        priority,
+        completed: false,
+        completedAt: null
+      };
+
+      tasks.unshift(newTask);
+      saveTasks(tasks);
+
+      taskTitleInput.value = '';
+      taskTitleInput.focus();
+      renderTasks();
+    });
+
+    // Event Delegation for Task Actions (Toggle, Edit, Delete)
+    taskListContainer.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      const taskIndex = tasks.findIndex(t => t.id === id);
+      if (taskIndex === -1) return;
+
+      if (action === 'toggle') {
+        const wasCompleted = tasks[taskIndex].completed;
+        tasks[taskIndex].completed = !wasCompleted;
+        tasks[taskIndex].completedAt = !wasCompleted ? getTodayISO() : null;
+        saveTasks(tasks);
+        renderTasks();
+
+        if (!wasCompleted) {
+          celebrateCompletion(btn);
+        }
+      } else if (action === 'delete') {
+        tasks.splice(taskIndex, 1);
+        saveTasks(tasks);
+        renderTasks();
+      } else if (action === 'edit') {
+        openEditModal(tasks[taskIndex]);
+      }
+    });
+
+    // Filter Tabs Click Handling
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.classList.remove('active', 'bg-white', 'text-slate-900', 'shadow-sm');
+          b.classList.add('text-slate-600');
+        });
+
+        btn.classList.add('active', 'bg-white', 'text-slate-900', 'shadow-sm');
+        btn.classList.remove('text-slate-600');
+
+        currentFilter = btn.dataset.filter;
+        renderTasks();
+      });
+    });
+
+    // Search Input Handling
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderTasks();
+    });
+
+    // Clear Completed Tasks
+    clearCompletedBtn.addEventListener('click', () => {
+      tasks = tasks.filter(t => !t.completed);
+      saveTasks(tasks);
+      renderTasks();
+    });
+
+    // Edit Modal Functions
+    function openEditModal(task) {
+      editTaskId.value = task.id;
+      editTaskTitle.value = task.title;
+      editTaskDate.value = task.dueDate || getTodayISO();
+      editTaskPriority.value = task.priority || 'medium';
+
+      editModal.classList.remove('hidden');
+      editModal.classList.add('flex');
+      editTaskTitle.focus();
+    }
+
+    function closeEditModal() {
+      editModal.classList.add('hidden');
+      editModal.classList.remove('flex');
+    }
+
+    document.getElementById('close-edit-modal').addEventListener('click', closeEditModal);
+    document.getElementById('cancel-edit-btn').addEventListener('click', closeEditModal);
+
+    editModal.addEventListener('click', (e) => {
+      if (e.target === editModal) closeEditModal();
+    });
+
+    editTaskForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = editTaskId.value;
+      const task = tasks.find(t => t.id === id);
+      if (task) {
+        task.title = editTaskTitle.value.trim();
+        task.dueDate = editTaskDate.value;
+        task.priority = editTaskPriority.value;
+        saveTasks(tasks);
+        renderTasks();
+      }
+      closeEditModal();
+    });
+
+    // Keyboard Escape to close modal
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !editModal.classList.contains('hidden')) {
+        closeEditModal();
+      }
+    });
+
+    // Boot Application
+    initHeaderAndInputs();
+    renderTasks();
+  </script>
+</body>
+</html>
